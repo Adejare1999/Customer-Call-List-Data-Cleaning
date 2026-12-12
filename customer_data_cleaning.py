@@ -1,204 +1,550 @@
-"""
-CUSTOMER CALL LIST — DATA CLEANING PROJECT
-A reproducible data-cleaning project for a customer contact dataset.
+# ============================================================
+# CUSTOMER CALL LIST - DATA CLEANING PROJECT
+# Data Analyst Portfolio Project
+# ============================================================
 
-Expected input:
-    data/Customer Call List.xlsx
+# PROJECT OBJECTIVES
+# 1. Load customer data from Excel.
+# 2. Inspect the dataset and identify data-quality issues.
+# 3. Remove duplicate customer records.
+# 4. Clean customer names.
+# 5. Standardize phone numbers.
+# 6. Standardize customer status columns.
+# 7. Split addresses into separate columns.
+# 8. Handle missing and inconsistent values.
+# 9. Remove customers who requested not to be contacted.
+# 10. Remove records without phone numbers.
+# 11. Export the cleaned dataset and quality report.
 
-Run:
-    python customer_data_cleaning.py
 
-"""
+# ============================================================
+# 1. IMPORT LIBRARIES
+# ============================================================
 
-from pathlib import Path
 import pandas as pd
 import numpy as np
 
+from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent
-INPUT_FILE = PROJECT_DIR / "data" / "Customer Call List.xlsx"
-OUTPUT_DIR = PROJECT_DIR / "outputs"
 
-OUTPUT_CSV = OUTPUT_DIR / "Customer_Call_List_Cleaned.csv"
-OUTPUT_EXCEL = OUTPUT_DIR / "Customer_Call_List_Cleaned.xlsx"
-QUALITY_REPORT = OUTPUT_DIR / "Data_Quality_Report.csv"
+# ============================================================
+# 2. PROJECT SETTINGS
+# ============================================================
 
-REQUIRED_COLUMNS = [
-    "CustomerID",
-    "First_Name",
-    "Last_Name",
-    "Phone_Number",
+INPUT_FILE = (
+    Path.home()
+    / "Downloads"
+    / "Customer Call List (1).xlsx"
+)
+
+OUTPUT_FOLDER = (
+    Path.cwd()
+    / "Customer_Data_Cleaning_Project"
+)
+
+OUTPUT_FOLDER.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+CLEANED_CSV = (
+    OUTPUT_FOLDER
+    / "Customer_Call_List_Cleaned.csv"
+)
+
+CLEANED_EXCEL = (
+    OUTPUT_FOLDER
+    / "Customer_Call_List_Cleaned.xlsx"
+)
+
+QUALITY_REPORT = (
+    OUTPUT_FOLDER
+    / "Data_Quality_Report.csv"
+)
+
+
+# ============================================================
+# 3. LOAD THE DATASET
+# ============================================================
+
+df = pd.read_excel(INPUT_FILE)
+
+print("CUSTOMER DATASET LOADED SUCCESSFULLY")
+print("=" * 60)
+
+print("Original number of rows:", len(df))
+
+print("Original number of columns:", len(df.columns))
+
+print("\nFIRST FIVE RECORDS")
+
+display(df.head())
+
+
+# ============================================================
+# 4. INITIAL DATA INSPECTION
+# ============================================================
+
+print("\nDATASET INFORMATION")
+print("=" * 60)
+
+df.info()
+
+print("\nSTATISTICAL SUMMARY")
+
+display(df.describe(include="all"))
+
+print("\nMISSING VALUES")
+
+display(df.isnull().sum())
+
+print("\nDUPLICATE RECORDS")
+
+print(df.duplicated().sum())
+
+
+# ============================================================
+# 5. CREATE A COPY OF THE ORIGINAL DATA
+# ============================================================
+
+# Keep the original dataset unchanged.
+# All cleaning operations will be performed on this copy.
+
+df = df.copy()
+
+original_rows = len(df)
+
+
+# ============================================================
+# 6. STANDARDIZE COLUMN NAMES
+# ============================================================
+
+df.columns = (
+    df.columns
+    .str.strip()
+)
+
+print("\nCOLUMN NAMES STANDARDIZED")
+
+print(df.columns.tolist())
+
+
+# ============================================================
+# 7. REMOVE DUPLICATE RECORDS
+# ============================================================
+
+duplicates_before = df.duplicated().sum()
+
+df = df.drop_duplicates().copy()
+
+duplicates_removed = duplicates_before
+
+print("\nDUPLICATE RECORDS REMOVED")
+print("-" * 60)
+
+print("Duplicates removed:", duplicates_removed)
+
+print("Remaining records:", len(df))
+
+
+# ============================================================
+# 8. REMOVE UNNECESSARY COLUMNS
+# ============================================================
+
+if "Not_Useful_Column" in df.columns:
+
+    df = df.drop(
+        columns=["Not_Useful_Column"]
+    )
+
+print("\nUNNECESSARY COLUMNS REMOVED")
+
+print(df.columns.tolist())
+
+
+# ============================================================
+# 9. CLEAN CUSTOMER NAMES
+# ============================================================
+
+# Remove unwanted characters from surnames.
+# Examples:
+# /White       -> White
+# ...Potter    -> Potter
+# Flenderson_  -> Flenderson
+
+df["First_Name"] = (
+    df["First_Name"]
+    .astype("string")
+    .str.strip()
+)
+
+df["Last_Name"] = (
+    df["Last_Name"]
+    .astype("string")
+    .str.strip()
+    .str.strip("./_ ")
+)
+
+print("\nCUSTOMER NAMES CLEANED")
+
+display(
+    df[["First_Name", "Last_Name"]].head(10)
+)
+
+
+# ============================================================
+# 10. CLEAN PHONE NUMBERS
+# ============================================================
+
+# Convert phone numbers to string values.
+# Remove all characters except digits.
+
+df["Phone_Number"] = (
+    df["Phone_Number"]
+    .astype("string")
+    .str.replace(
+        r"\D",
+        "",
+        regex=True
+    )
+)
+
+# Standardize 10-digit numbers into this format:
+# 123-456-7890
+
+valid_phone = df["Phone_Number"].str.fullmatch(
+    r"\d{10}",
+    na=False
+)
+
+df.loc[valid_phone, "Phone_Number"] = (
+    df.loc[valid_phone, "Phone_Number"]
+    .str.replace(
+        r"(\d{3})(\d{3})(\d{4})",
+        r"\1-\2-\3",
+        regex=True
+    )
+)
+
+print("\nPHONE NUMBERS STANDARDIZED")
+
+display(
+    df[["CustomerID", "Phone_Number"]].head(10)
+)
+
+
+# ============================================================
+# 11. STANDARDIZE CUSTOMER STATUS COLUMNS
+# ============================================================
+
+# Convert Yes, Y, No and N into consistent values.
+
+status_mapping = {
+    "YES": "Y",
+    "Y": "Y",
+    "NO": "N",
+    "N": "N"
+}
+
+status_columns = [
     "Paying Customer",
-    "Do_Not_Contact",
-    "Address",
+    "Do_Not_Contact"
 ]
 
+for column in status_columns:
 
-def standardize_status(series: pd.Series) -> pd.Series:
-    """Normalize common Yes/No values to Y/N; preserve unknowns as missing."""
-    mapping = {
-        "YES": "Y", "Y": "Y", "TRUE": "Y", "1": "Y",
-        "NO": "N", "N": "N", "FALSE": "N", "0": "N",
-    }
-    cleaned = series.astype("string").str.strip().str.upper()
-    return cleaned.map(mapping)
-
-
-def clean_phone_numbers(series: pd.Series) -> pd.Series:
-    """Keep digits only and format valid 10-digit numbers as 123-456-7890."""
-    digits = (
-        series.astype("string")
-        .str.replace(r"\D", "", regex=True)
-        .replace("", pd.NA)
-    )
-    valid = digits.str.fullmatch(r"\d{10}", na=False)
-    result = digits.copy()
-    result.loc[valid] = digits.loc[valid].str.replace(
-        r"(\d{3})(\d{3})(\d{4})", r"\1-\2-\3", regex=True
-    )
-    return result
-
-
-def split_address(series: pd.Series) -> pd.DataFrame:
-    """Split address text into street, state, and ZIP-code fields."""
-    parts = series.astype("string").str.split(",", n=2, expand=True)
-    for position in range(3):
-        if position not in parts.columns:
-            parts[position] = pd.NA
-
-    result = pd.DataFrame(index=series.index)
-    result["Street_Address"] = parts[0].astype("string").str.strip()
-    result["State"] = parts[1].astype("string").str.strip()
-    result["Zip_code"] = parts[2].astype("string").str.strip()
-    return result.replace("", pd.NA)
-
-
-def main() -> None:
-    if not INPUT_FILE.exists():
-        raise FileNotFoundError(
-            f"Input workbook not found: {INPUT_FILE}\n"
-            "Place your Excel file in the project's data folder and name it "
-            "'Customer Call List.xlsx'."
-        )
-
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    df = pd.read_excel(INPUT_FILE)
-    print("CUSTOMER DATASET LOADED")
-    print("=" * 60)
-    print(f"Original rows: {len(df):,}")
-    print(f"Original columns: {len(df.columns):,}")
-
-    # Normalize column labels and validate the expected schema.
-    df.columns = df.columns.astype(str).str.strip()
-    missing_columns = [col for col in REQUIRED_COLUMNS if col not in df.columns]
-    if missing_columns:
-        raise ValueError(
-            "The workbook is missing required columns: "
-            + ", ".join(missing_columns)
-        )
-
-    original_rows = len(df)
-    original_duplicates = int(df.duplicated().sum())
-
-    print("\nINITIAL DATA QUALITY")
-    print("-" * 60)
-    print("Missing values by column:")
-    print(df.isna().sum().to_string())
-    print(f"Duplicate rows: {original_duplicates:,}")
-
-    # Work on a copy; normalize common text representations of missing data.
-    df = df.copy()
-    df = df.replace(
-        r"(?i)^\s*(n/a|na|none|null)\s*$",
-        np.nan,
-        regex=True,
+    df[column] = (
+        df[column]
+        .astype("string")
+        .str.strip()
+        .str.upper()
+        .map(status_mapping)
     )
 
-    # Remove duplicate rows and an optional known-unnecessary column.
-    df = df.drop_duplicates().copy()
-    if "Not_Useful_Column" in df.columns:
-        df = df.drop(columns=["Not_Useful_Column"])
+print("\nCUSTOMER STATUS COLUMNS STANDARDIZED")
 
-    # Clean names without converting missing values into the text "NAN".
-    for column in ["First_Name", "Last_Name"]:
-        df[column] = df[column].astype("string").str.strip()
-    df["Last_Name"] = df["Last_Name"].str.strip("./_ ")
+display(
+    df[status_columns].head(10)
+)
 
-    # Standardize contact details and status fields.
-    df["Phone_Number"] = clean_phone_numbers(df["Phone_Number"])
-    for column in ["Paying Customer", "Do_Not_Contact"]:
-        df[column] = standardize_status(df[column])
 
-    # Split address while retaining the original Address column.
-    address_parts = split_address(df["Address"])
-    df[["Street_Address", "State", "Zip_code"]] = address_parts
+# ============================================================
+# 12. CLEAN MISSING VALUES
+# ============================================================
 
-    # Respect opt-out and unknown contact preferences: only retain explicit N.
-    opt_out_or_unknown_count = int((df["Do_Not_Contact"] != "N").sum())
-    df = df[df["Do_Not_Contact"] == "N"].copy()
+# Convert common missing-value labels into actual missing values.
 
-    # Retain only records with a valid 10-digit phone number.
-    phone_digits = df["Phone_Number"].astype("string").str.replace(
-        r"\D", "", regex=True
+df = df.replace(
+    r"(?i)^\s*(n/a|na|none|null)\s*$",
+    np.nan,
+    regex=True
+)
+
+# Remove unnecessary spaces from address
+df["Address"] = (
+    df["Address"]
+    .astype("string")
+    .str.strip()
+)
+
+print("\nMISSING VALUES AFTER STANDARDIZATION")
+
+display(df.isnull().sum())
+
+
+# ============================================================
+# 13. SPLIT ADDRESS INTO SEPARATE COLUMNS
+# ============================================================
+
+# Separate the address into:
+# Street_Address
+# State
+# Zip_code
+
+address_parts = df["Address"].str.split(
+    ",",
+    n=2,
+    expand=True
+)
+
+# Ensure three columns exist even when an address
+# contains fewer than two commas.
+
+for position in range(3):
+
+    if position not in address_parts.columns:
+
+        address_parts[position] = pd.NA
+
+df["Street_Address"] = (
+    address_parts[0].str.strip()
+)
+
+df["State"] = (
+    address_parts[1].str.strip()
+)
+
+df["Zip_code"] = (
+    address_parts[2].str.strip()
+)
+
+# Standardize blank address components
+address_columns = [
+    "Street_Address",
+    "State",
+    "Zip_code"
+]
+
+df[address_columns] = (
+    df[address_columns]
+    .replace("", np.nan)
+)
+
+print("\nADDRESSES SPLIT SUCCESSFULLY")
+
+display(
+    df[
+        [
+            "Address",
+            "Street_Address",
+            "State",
+            "Zip_code"
+        ]
+    ].head(10)
+)
+
+
+# ============================================================
+# 14. REMOVE CUSTOMERS WHO REQUESTED NO CONTACT
+# ============================================================
+
+# Customers marked Y in Do_Not_Contact
+# must not be included in the contact list.
+
+opt_out_count = (
+    df["Do_Not_Contact"] == "Y"
+).sum()
+
+df = df[
+    df["Do_Not_Contact"] != "Y"
+].copy()
+
+print("\nDO-NOT-CONTACT RECORDS REMOVED")
+
+print("Records removed:", opt_out_count)
+
+print("Remaining records:", len(df))
+
+
+# ============================================================
+# 15. REMOVE RECORDS WITHOUT PHONE NUMBERS
+# ============================================================
+
+# Only retain customers with a valid 10-digit phone number.
+
+phone_digits = (
+    df["Phone_Number"]
+    .astype("string")
+    .str.replace(
+        r"\D",
+        "",
+        regex=True
     )
-    valid_phone = phone_digits.str.fullmatch(r"\d{10}", na=False)
-    invalid_phone_count = int((~valid_phone).sum())
-    df = df.loc[valid_phone].copy()
+)
 
-    df = df.reset_index(drop=True)
+valid_phone = phone_digits.str.fullmatch(
+    r"\d{10}",
+    na=False
+)
 
-    # Build a concise, reproducible quality report.
-    quality_report = pd.DataFrame(
-        {
-            "Metric": [
-                "Original records",
-                "Duplicate records in original data",
-                "Records removed by duplicate removal",
-                "Records removed: opted out or unknown contact status",
-                "Records removed: invalid or missing phone",
-                "Final records",
-                "Duplicate records remaining",
-                "Missing phone numbers remaining",
-                "Rows with missing first name",
-                "Rows with missing last name",
-                "Customers marked Do Not Contact in final data",
-            ],
-            "Value": [
-                original_rows,
-                original_duplicates,
-                original_duplicates,
-                opt_out_or_unknown_count,
-                invalid_phone_count,
-                len(df),
-                int(df.duplicated().sum()),
-                int(df["Phone_Number"].isna().sum()),
-                int(df["First_Name"].isna().sum()),
-                int(df["Last_Name"].isna().sum()),
-                int((df["Do_Not_Contact"] == "Y").sum()),
-            ],
-        }
+missing_phone_count = (~valid_phone).sum()
+
+df = df[valid_phone].copy()
+
+print("\nINVALID OR MISSING PHONE NUMBERS REMOVED")
+
+print("Records removed:", missing_phone_count)
+
+print("Remaining records:", len(df))
+
+
+# ============================================================
+# 16. RESET DATASET INDEX
+# ============================================================
+
+df = df.reset_index(drop=True)
+
+print("\nDATASET INDEX RESET")
+
+display(df.head())
+
+
+# ============================================================
+# 17. FINAL DATA QUALITY CHECK
+# ============================================================
+
+print("\nFINAL DATA QUALITY REPORT")
+print("=" * 60)
+
+print("Original records:", original_rows)
+
+print("Final records:", len(df))
+
+print("Records removed:", original_rows - len(df))
+
+print("\nRemaining duplicate records:")
+
+print(df.duplicated().sum())
+
+print("\nRemaining missing values:")
+
+display(df.isnull().sum())
+
+print("\nPhone number format:")
+
+display(df["Phone_Number"].head(10))
+
+print("\nCustomer contact preferences:")
+
+display(
+    df["Do_Not_Contact"].value_counts(
+        dropna=False
     )
-
-    # Export results.
-    df.to_csv(OUTPUT_CSV, index=False)
-    df.to_excel(OUTPUT_EXCEL, index=False)
-    quality_report.to_csv(QUALITY_REPORT, index=False)
-
-    print("\nCLEANING SUMMARY")
-    print("=" * 60)
-    print(f"Original records: {original_rows:,}")
-    print(f"Final records: {len(df):,}")
-    print(f"Total records removed: {original_rows - len(df):,}")
-    print(f"Remaining duplicates: {df.duplicated().sum():,}")
-    print("\nQuality report:")
-    print(quality_report.to_string(index=False))
-    print("\nOutput files created:")
-    print(f"- {OUTPUT_CSV}")
-    print(f"- {OUTPUT_EXCEL}")
-    print(f"- {QUALITY_REPORT}")
-    print("\nProject completed successfully.")
+)
 
 
-if __name__ == "__main__":
-    main()
+# ============================================================
+# 18. CREATE DATA QUALITY REPORT
+# ============================================================
+
+quality_report = pd.DataFrame({
+    "Metric": [
+        "Original records",
+        "Final records",
+        "Total records removed",
+        "Duplicate records remaining",
+        "Missing phone numbers remaining",
+        "Missing customer names",
+        "Customers marked Do Not Contact"
+    ],
+
+    "Value": [
+        original_rows,
+        len(df),
+        original_rows - len(df),
+        df.duplicated().sum(),
+        df["Phone_Number"].isna().sum(),
+        df["First_Name"].isna().sum()
+        + df["Last_Name"].isna().sum(),
+        (df["Do_Not_Contact"] == "Y").sum()
+    ]
+})
+
+print("\nDATA QUALITY SUMMARY")
+
+display(quality_report)
+
+
+# ============================================================
+# 19. EXPORT CLEANED DATASET
+# ============================================================
+
+# Save as CSV
+df.to_csv(
+    CLEANED_CSV,
+    index=False
+)
+
+# Save as Excel
+df.to_excel(
+    CLEANED_EXCEL,
+    index=False
+)
+
+# Save quality report
+quality_report.to_csv(
+    QUALITY_REPORT,
+    index=False
+)
+
+print("\nPROJECT FILES EXPORTED SUCCESSFULLY")
+print("=" * 60)
+
+print("Cleaned CSV:", CLEANED_CSV)
+
+print("Cleaned Excel:", CLEANED_EXCEL)
+
+print("Quality report:", QUALITY_REPORT)
+
+
+# ============================================================
+# 20. FINAL PROJECT SUMMARY
+# ============================================================
+
+print("\nCUSTOMER DATA CLEANING PROJECT COMPLETED")
+print("=" * 60)
+
+print("Original records:", original_rows)
+
+print("Final clean records:", len(df))
+
+print(
+    "Remaining Do Not Contact customers:",
+    (df["Do_Not_Contact"] == "Y").sum()
+)
+
+print(
+    "Remaining invalid phone numbers:",
+    (~df["Phone_Number"].str.fullmatch(
+        r"\d{3}-\d{3}-\d{4}",
+        na=False
+    )).sum()
+)
+
+print("\nFinal cleaned dataset:")
+
+display(df)
+
+print("\nAll project files saved in:")
+
+print(OUTPUT_FOLDER)
