@@ -8,8 +8,6 @@ Expected input:
 Run:
     python customer_data_cleaning.py
 
-The source workbook is intentionally not included in this repository.
-Do not publish customer personal information to GitHub.
 """
 
 from pathlib import Path
