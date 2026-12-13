@@ -1,550 +1,2061 @@
-# ============================================================
-# CUSTOMER CALL LIST - DATA CLEANING PROJECT
-# Data Analyst Portfolio Project
-# ============================================================
-
-# PROJECT OBJECTIVES
-# 1. Load customer data from Excel.
-# 2. Inspect the dataset and identify data-quality issues.
-# 3. Remove duplicate customer records.
-# 4. Clean customer names.
-# 5. Standardize phone numbers.
-# 6. Standardize customer status columns.
-# 7. Split addresses into separate columns.
-# 8. Handle missing and inconsistent values.
-# 9. Remove customers who requested not to be contacted.
-# 10. Remove records without phone numbers.
-# 11. Export the cleaned dataset and quality report.
-
-
-# ============================================================
-# 1. IMPORT LIBRARIES
-# ============================================================
-
-import pandas as pd
-import numpy as np
-
-from pathlib import Path
-
-
-# ============================================================
-# 2. PROJECT SETTINGS
-# ============================================================
-
-INPUT_FILE = (
-    Path.home()
-    / "Downloads"
-    / "Customer Call List (1).xlsx"
-)
-
-OUTPUT_FOLDER = (
-    Path.cwd()
-    / "Customer_Data_Cleaning_Project"
-)
-
-OUTPUT_FOLDER.mkdir(
-    parents=True,
-    exist_ok=True
-)
-
-CLEANED_CSV = (
-    OUTPUT_FOLDER
-    / "Customer_Call_List_Cleaned.csv"
-)
-
-CLEANED_EXCEL = (
-    OUTPUT_FOLDER
-    / "Customer_Call_List_Cleaned.xlsx"
-)
-
-QUALITY_REPORT = (
-    OUTPUT_FOLDER
-    / "Data_Quality_Report.csv"
-)
-
-
-# ============================================================
-# 3. LOAD THE DATASET
-# ============================================================
-
-df = pd.read_excel(INPUT_FILE)
-
-print("CUSTOMER DATASET LOADED SUCCESSFULLY")
-print("=" * 60)
-
-print("Original number of rows:", len(df))
-
-print("Original number of columns:", len(df.columns))
-
-print("\nFIRST FIVE RECORDS")
-
-display(df.head())
-
-
-# ============================================================
-# 4. INITIAL DATA INSPECTION
-# ============================================================
-
-print("\nDATASET INFORMATION")
-print("=" * 60)
-
-df.info()
-
-print("\nSTATISTICAL SUMMARY")
-
-display(df.describe(include="all"))
-
-print("\nMISSING VALUES")
-
-display(df.isnull().sum())
-
-print("\nDUPLICATE RECORDS")
-
-print(df.duplicated().sum())
-
-
-# ============================================================
-# 5. CREATE A COPY OF THE ORIGINAL DATA
-# ============================================================
-
-# Keep the original dataset unchanged.
-# All cleaning operations will be performed on this copy.
-
-df = df.copy()
-
-original_rows = len(df)
-
-
-# ============================================================
-# 6. STANDARDIZE COLUMN NAMES
-# ============================================================
-
-df.columns = (
-    df.columns
-    .str.strip()
-)
-
-print("\nCOLUMN NAMES STANDARDIZED")
-
-print(df.columns.tolist())
-
-
-# ============================================================
-# 7. REMOVE DUPLICATE RECORDS
-# ============================================================
-
-duplicates_before = df.duplicated().sum()
-
-df = df.drop_duplicates().copy()
-
-duplicates_removed = duplicates_before
-
-print("\nDUPLICATE RECORDS REMOVED")
-print("-" * 60)
-
-print("Duplicates removed:", duplicates_removed)
-
-print("Remaining records:", len(df))
-
-
-# ============================================================
-# 8. REMOVE UNNECESSARY COLUMNS
-# ============================================================
-
-if "Not_Useful_Column" in df.columns:
-
-    df = df.drop(
-        columns=["Not_Useful_Column"]
-    )
-
-print("\nUNNECESSARY COLUMNS REMOVED")
-
-print(df.columns.tolist())
-
-
-# ============================================================
-# 9. CLEAN CUSTOMER NAMES
-# ============================================================
-
-# Remove unwanted characters from surnames.
-# Examples:
-# /White       -> White
-# ...Potter    -> Potter
-# Flenderson_  -> Flenderson
-
-df["First_Name"] = (
-    df["First_Name"]
-    .astype("string")
-    .str.strip()
-)
-
-df["Last_Name"] = (
-    df["Last_Name"]
-    .astype("string")
-    .str.strip()
-    .str.strip("./_ ")
-)
-
-print("\nCUSTOMER NAMES CLEANED")
-
-display(
-    df[["First_Name", "Last_Name"]].head(10)
-)
-
-
-# ============================================================
-# 10. CLEAN PHONE NUMBERS
-# ============================================================
-
-# Convert phone numbers to string values.
-# Remove all characters except digits.
-
-df["Phone_Number"] = (
-    df["Phone_Number"]
-    .astype("string")
-    .str.replace(
-        r"\D",
-        "",
-        regex=True
-    )
-)
-
-# Standardize 10-digit numbers into this format:
-# 123-456-7890
-
-valid_phone = df["Phone_Number"].str.fullmatch(
-    r"\d{10}",
-    na=False
-)
-
-df.loc[valid_phone, "Phone_Number"] = (
-    df.loc[valid_phone, "Phone_Number"]
-    .str.replace(
-        r"(\d{3})(\d{3})(\d{4})",
-        r"\1-\2-\3",
-        regex=True
-    )
-)
-
-print("\nPHONE NUMBERS STANDARDIZED")
-
-display(
-    df[["CustomerID", "Phone_Number"]].head(10)
-)
-
-
-# ============================================================
-# 11. STANDARDIZE CUSTOMER STATUS COLUMNS
-# ============================================================
-
-# Convert Yes, Y, No and N into consistent values.
-
-status_mapping = {
-    "YES": "Y",
-    "Y": "Y",
-    "NO": "N",
-    "N": "N"
+{
+ "cells": [
+  {
+   "cell_type": "code",
+   "execution_count": 1,
+   "id": "b5d13aee-a554-4829-a63a-e2e2fb6161eb",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "CUSTOMER DATASET LOADED SUCCESSFULLY\n",
+      "============================================================\n",
+      "Original number of rows: 21\n",
+      "Original number of columns: 8\n",
+      "\n",
+      "FIRST FIVE RECORDS\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>CustomerID</th>\n",
+       "      <th>First_Name</th>\n",
+       "      <th>Last_Name</th>\n",
+       "      <th>Phone_Number</th>\n",
+       "      <th>Address</th>\n",
+       "      <th>Paying Customer</th>\n",
+       "      <th>Do_Not_Contact</th>\n",
+       "      <th>Not_Useful_Column</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>1001</td>\n",
+       "      <td>Frodo</td>\n",
+       "      <td>Baggins</td>\n",
+       "      <td>123-545-5421</td>\n",
+       "      <td>123 Shire Lane, Shire</td>\n",
+       "      <td>Yes</td>\n",
+       "      <td>No</td>\n",
+       "      <td>True</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>1002</td>\n",
+       "      <td>Abed</td>\n",
+       "      <td>Nadir</td>\n",
+       "      <td>123/643/9775</td>\n",
+       "      <td>93 West Main Street</td>\n",
+       "      <td>No</td>\n",
+       "      <td>Yes</td>\n",
+       "      <td>False</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>1003</td>\n",
+       "      <td>Walter</td>\n",
+       "      <td>/White</td>\n",
+       "      <td>7066950392</td>\n",
+       "      <td>298 Drugs Driveway</td>\n",
+       "      <td>N</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>True</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>1004</td>\n",
+       "      <td>Dwight</td>\n",
+       "      <td>Schrute</td>\n",
+       "      <td>123-543-2345</td>\n",
+       "      <td>980 Paper Avenue, Pennsylvania, 18503</td>\n",
+       "      <td>Yes</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>True</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>1005</td>\n",
+       "      <td>Jon</td>\n",
+       "      <td>Snow</td>\n",
+       "      <td>876|678|3469</td>\n",
+       "      <td>123 Dragons Road</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>No</td>\n",
+       "      <td>True</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "   CustomerID First_Name Last_Name  Phone_Number  \\\n",
+       "0        1001      Frodo   Baggins  123-545-5421   \n",
+       "1        1002       Abed     Nadir  123/643/9775   \n",
+       "2        1003     Walter    /White    7066950392   \n",
+       "3        1004     Dwight   Schrute  123-543-2345   \n",
+       "4        1005        Jon      Snow  876|678|3469   \n",
+       "\n",
+       "                                 Address Paying Customer Do_Not_Contact  \\\n",
+       "0                  123 Shire Lane, Shire             Yes             No   \n",
+       "1                    93 West Main Street              No            Yes   \n",
+       "2                     298 Drugs Driveway               N            NaN   \n",
+       "3  980 Paper Avenue, Pennsylvania, 18503             Yes              Y   \n",
+       "4                       123 Dragons Road               Y             No   \n",
+       "\n",
+       "   Not_Useful_Column  \n",
+       "0               True  \n",
+       "1              False  \n",
+       "2               True  \n",
+       "3               True  \n",
+       "4               True  "
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "DATASET INFORMATION\n",
+      "============================================================\n",
+      "<class 'pandas.DataFrame'>\n",
+      "RangeIndex: 21 entries, 0 to 20\n",
+      "Data columns (total 8 columns):\n",
+      " #   Column             Non-Null Count  Dtype \n",
+      "---  ------             --------------  ----- \n",
+      " 0   CustomerID         21 non-null     int64 \n",
+      " 1   First_Name         21 non-null     str   \n",
+      " 2   Last_Name          20 non-null     str   \n",
+      " 3   Phone_Number       19 non-null     object\n",
+      " 4   Address            21 non-null     str   \n",
+      " 5   Paying Customer    21 non-null     str   \n",
+      " 6   Do_Not_Contact     17 non-null     str   \n",
+      " 7   Not_Useful_Column  21 non-null     bool  \n",
+      "dtypes: bool(1), int64(1), object(1), str(5)\n",
+      "memory usage: 2.0+ KB\n",
+      "\n",
+      "STATISTICAL SUMMARY\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>CustomerID</th>\n",
+       "      <th>First_Name</th>\n",
+       "      <th>Last_Name</th>\n",
+       "      <th>Phone_Number</th>\n",
+       "      <th>Address</th>\n",
+       "      <th>Paying Customer</th>\n",
+       "      <th>Do_Not_Contact</th>\n",
+       "      <th>Not_Useful_Column</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>count</th>\n",
+       "      <td>21.000000</td>\n",
+       "      <td>21</td>\n",
+       "      <td>20</td>\n",
+       "      <td>19</td>\n",
+       "      <td>21</td>\n",
+       "      <td>21</td>\n",
+       "      <td>17</td>\n",
+       "      <td>21</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>unique</th>\n",
+       "      <td>NaN</td>\n",
+       "      <td>19</td>\n",
+       "      <td>19</td>\n",
+       "      <td>7</td>\n",
+       "      <td>20</td>\n",
+       "      <td>5</td>\n",
+       "      <td>4</td>\n",
+       "      <td>2</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>top</th>\n",
+       "      <td>NaN</td>\n",
+       "      <td>Ron</td>\n",
+       "      <td>Skywalker</td>\n",
+       "      <td>876|678|3469</td>\n",
+       "      <td>910 Tatooine Road, Tatooine</td>\n",
+       "      <td>Yes</td>\n",
+       "      <td>No</td>\n",
+       "      <td>True</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>freq</th>\n",
+       "      <td>NaN</td>\n",
+       "      <td>2</td>\n",
+       "      <td>2</td>\n",
+       "      <td>5</td>\n",
+       "      <td>2</td>\n",
+       "      <td>11</td>\n",
+       "      <td>9</td>\n",
+       "      <td>12</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>mean</th>\n",
+       "      <td>1010.952381</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>std</th>\n",
+       "      <td>6.127611</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>min</th>\n",
+       "      <td>1001.000000</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>25%</th>\n",
+       "      <td>1006.000000</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>50%</th>\n",
+       "      <td>1011.000000</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>75%</th>\n",
+       "      <td>1016.000000</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>max</th>\n",
+       "      <td>1020.000000</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>NaN</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "         CustomerID First_Name  Last_Name  Phone_Number  \\\n",
+       "count     21.000000         21         20            19   \n",
+       "unique          NaN         19         19             7   \n",
+       "top             NaN        Ron  Skywalker  876|678|3469   \n",
+       "freq            NaN          2          2             5   \n",
+       "mean    1010.952381        NaN        NaN           NaN   \n",
+       "std        6.127611        NaN        NaN           NaN   \n",
+       "min     1001.000000        NaN        NaN           NaN   \n",
+       "25%     1006.000000        NaN        NaN           NaN   \n",
+       "50%     1011.000000        NaN        NaN           NaN   \n",
+       "75%     1016.000000        NaN        NaN           NaN   \n",
+       "max     1020.000000        NaN        NaN           NaN   \n",
+       "\n",
+       "                            Address Paying Customer Do_Not_Contact  \\\n",
+       "count                            21              21             17   \n",
+       "unique                           20               5              4   \n",
+       "top     910 Tatooine Road, Tatooine             Yes             No   \n",
+       "freq                              2              11              9   \n",
+       "mean                            NaN             NaN            NaN   \n",
+       "std                             NaN             NaN            NaN   \n",
+       "min                             NaN             NaN            NaN   \n",
+       "25%                             NaN             NaN            NaN   \n",
+       "50%                             NaN             NaN            NaN   \n",
+       "75%                             NaN             NaN            NaN   \n",
+       "max                             NaN             NaN            NaN   \n",
+       "\n",
+       "       Not_Useful_Column  \n",
+       "count                 21  \n",
+       "unique                 2  \n",
+       "top                 True  \n",
+       "freq                  12  \n",
+       "mean                 NaN  \n",
+       "std                  NaN  \n",
+       "min                  NaN  \n",
+       "25%                  NaN  \n",
+       "50%                  NaN  \n",
+       "75%                  NaN  \n",
+       "max                  NaN  "
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "MISSING VALUES\n"
+     ]
+    },
+    {
+     "data": {
+      "text/plain": [
+       "CustomerID           0\n",
+       "First_Name           0\n",
+       "Last_Name            1\n",
+       "Phone_Number         2\n",
+       "Address              0\n",
+       "Paying Customer      0\n",
+       "Do_Not_Contact       4\n",
+       "Not_Useful_Column    0\n",
+       "dtype: int64"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "DUPLICATE RECORDS\n",
+      "1\n",
+      "\n",
+      "COLUMN NAMES STANDARDIZED\n",
+      "['CustomerID', 'First_Name', 'Last_Name', 'Phone_Number', 'Address', 'Paying Customer', 'Do_Not_Contact', 'Not_Useful_Column']\n",
+      "\n",
+      "DUPLICATE RECORDS REMOVED\n",
+      "------------------------------------------------------------\n",
+      "Duplicates removed: 1\n",
+      "Remaining records: 20\n",
+      "\n",
+      "UNNECESSARY COLUMNS REMOVED\n",
+      "['CustomerID', 'First_Name', 'Last_Name', 'Phone_Number', 'Address', 'Paying Customer', 'Do_Not_Contact']\n",
+      "\n",
+      "CUSTOMER NAMES CLEANED\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>First_Name</th>\n",
+       "      <th>Last_Name</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>Frodo</td>\n",
+       "      <td>Baggins</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>Abed</td>\n",
+       "      <td>Nadir</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>Walter</td>\n",
+       "      <td>White</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>Dwight</td>\n",
+       "      <td>Schrute</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>Jon</td>\n",
+       "      <td>Snow</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>5</th>\n",
+       "      <td>Ron</td>\n",
+       "      <td>Swanson</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>6</th>\n",
+       "      <td>Jeff</td>\n",
+       "      <td>Winger</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>7</th>\n",
+       "      <td>Sherlock</td>\n",
+       "      <td>Holmes</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>8</th>\n",
+       "      <td>Gandalf</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>9</th>\n",
+       "      <td>Peter</td>\n",
+       "      <td>Parker</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "  First_Name Last_Name\n",
+       "0      Frodo   Baggins\n",
+       "1       Abed     Nadir\n",
+       "2     Walter     White\n",
+       "3     Dwight   Schrute\n",
+       "4        Jon      Snow\n",
+       "5        Ron   Swanson\n",
+       "6       Jeff    Winger\n",
+       "7   Sherlock    Holmes\n",
+       "8    Gandalf      <NA>\n",
+       "9      Peter    Parker"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "PHONE NUMBERS STANDARDIZED\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>CustomerID</th>\n",
+       "      <th>Phone_Number</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>1001</td>\n",
+       "      <td>123-545-5421</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>1002</td>\n",
+       "      <td>123-643-9775</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>1003</td>\n",
+       "      <td>706-695-0392</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>1004</td>\n",
+       "      <td>123-543-2345</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>1005</td>\n",
+       "      <td>876-678-3469</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>5</th>\n",
+       "      <td>1006</td>\n",
+       "      <td>304-762-2467</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>6</th>\n",
+       "      <td>1007</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>7</th>\n",
+       "      <td>1008</td>\n",
+       "      <td>876-678-3469</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>8</th>\n",
+       "      <td>1009</td>\n",
+       "      <td></td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>9</th>\n",
+       "      <td>1010</td>\n",
+       "      <td>123-545-5421</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "   CustomerID  Phone_Number\n",
+       "0        1001  123-545-5421\n",
+       "1        1002  123-643-9775\n",
+       "2        1003  706-695-0392\n",
+       "3        1004  123-543-2345\n",
+       "4        1005  876-678-3469\n",
+       "5        1006  304-762-2467\n",
+       "6        1007          <NA>\n",
+       "7        1008  876-678-3469\n",
+       "8        1009              \n",
+       "9        1010  123-545-5421"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "CUSTOMER STATUS COLUMNS STANDARDIZED\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>Paying Customer</th>\n",
+       "      <th>Do_Not_Contact</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>N</td>\n",
+       "      <td>Y</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>N</td>\n",
+       "      <td>NaN</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>Y</td>\n",
+       "      <td>Y</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>5</th>\n",
+       "      <td>Y</td>\n",
+       "      <td>Y</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>6</th>\n",
+       "      <td>N</td>\n",
+       "      <td>N</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>7</th>\n",
+       "      <td>N</td>\n",
+       "      <td>N</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>8</th>\n",
+       "      <td>Y</td>\n",
+       "      <td>NaN</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>9</th>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "  Paying Customer Do_Not_Contact\n",
+       "0               Y              N\n",
+       "1               N              Y\n",
+       "2               N            NaN\n",
+       "3               Y              Y\n",
+       "4               Y              N\n",
+       "5               Y              Y\n",
+       "6               N              N\n",
+       "7               N              N\n",
+       "8               Y            NaN\n",
+       "9               Y              N"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "MISSING VALUES AFTER STANDARDIZATION\n"
+     ]
+    },
+    {
+     "data": {
+      "text/plain": [
+       "CustomerID         0\n",
+       "First_Name         0\n",
+       "Last_Name          1\n",
+       "Phone_Number       2\n",
+       "Address            1\n",
+       "Paying Customer    1\n",
+       "Do_Not_Contact     4\n",
+       "dtype: int64"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "ADDRESSES SPLIT SUCCESSFULLY\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>Address</th>\n",
+       "      <th>Street_Address</th>\n",
+       "      <th>State</th>\n",
+       "      <th>Zip_code</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>123 Shire Lane, Shire</td>\n",
+       "      <td>123 Shire Lane</td>\n",
+       "      <td>Shire</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>93 West Main Street</td>\n",
+       "      <td>93 West Main Street</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>298 Drugs Driveway</td>\n",
+       "      <td>298 Drugs Driveway</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>980 Paper Avenue, Pennsylvania, 18503</td>\n",
+       "      <td>980 Paper Avenue</td>\n",
+       "      <td>Pennsylvania</td>\n",
+       "      <td>18503</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>123 Dragons Road</td>\n",
+       "      <td>123 Dragons Road</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>5</th>\n",
+       "      <td>768 City Parkway</td>\n",
+       "      <td>768 City Parkway</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>6</th>\n",
+       "      <td>1209 South Street</td>\n",
+       "      <td>1209 South Street</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>7</th>\n",
+       "      <td>98 Clue Drive</td>\n",
+       "      <td>98 Clue Drive</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>8</th>\n",
+       "      <td>123 Middle Earth</td>\n",
+       "      <td>123 Middle Earth</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>9</th>\n",
+       "      <td>25th Main Street, New York</td>\n",
+       "      <td>25th Main Street</td>\n",
+       "      <td>New York</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                                 Address       Street_Address         State  \\\n",
+       "0                  123 Shire Lane, Shire       123 Shire Lane         Shire   \n",
+       "1                    93 West Main Street  93 West Main Street          <NA>   \n",
+       "2                     298 Drugs Driveway   298 Drugs Driveway          <NA>   \n",
+       "3  980 Paper Avenue, Pennsylvania, 18503     980 Paper Avenue  Pennsylvania   \n",
+       "4                       123 Dragons Road     123 Dragons Road          <NA>   \n",
+       "5                       768 City Parkway     768 City Parkway          <NA>   \n",
+       "6                      1209 South Street    1209 South Street          <NA>   \n",
+       "7                          98 Clue Drive        98 Clue Drive          <NA>   \n",
+       "8                       123 Middle Earth     123 Middle Earth          <NA>   \n",
+       "9             25th Main Street, New York     25th Main Street      New York   \n",
+       "\n",
+       "  Zip_code  \n",
+       "0     <NA>  \n",
+       "1     <NA>  \n",
+       "2     <NA>  \n",
+       "3    18503  \n",
+       "4     <NA>  \n",
+       "5     <NA>  \n",
+       "6     <NA>  \n",
+       "7     <NA>  \n",
+       "8     <NA>  \n",
+       "9     <NA>  "
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "DO-NOT-CONTACT RECORDS REMOVED\n",
+      "Records removed: 4\n",
+      "Remaining records: 16\n",
+      "\n",
+      "INVALID OR MISSING PHONE NUMBERS REMOVED\n",
+      "Records removed: 3\n",
+      "Remaining records: 13\n",
+      "\n",
+      "DATASET INDEX RESET\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>CustomerID</th>\n",
+       "      <th>First_Name</th>\n",
+       "      <th>Last_Name</th>\n",
+       "      <th>Phone_Number</th>\n",
+       "      <th>Address</th>\n",
+       "      <th>Paying Customer</th>\n",
+       "      <th>Do_Not_Contact</th>\n",
+       "      <th>Street_Address</th>\n",
+       "      <th>State</th>\n",
+       "      <th>Zip_code</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>1001</td>\n",
+       "      <td>Frodo</td>\n",
+       "      <td>Baggins</td>\n",
+       "      <td>123-545-5421</td>\n",
+       "      <td>123 Shire Lane, Shire</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "      <td>123 Shire Lane</td>\n",
+       "      <td>Shire</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>1003</td>\n",
+       "      <td>Walter</td>\n",
+       "      <td>White</td>\n",
+       "      <td>706-695-0392</td>\n",
+       "      <td>298 Drugs Driveway</td>\n",
+       "      <td>N</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>298 Drugs Driveway</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>1005</td>\n",
+       "      <td>Jon</td>\n",
+       "      <td>Snow</td>\n",
+       "      <td>876-678-3469</td>\n",
+       "      <td>123 Dragons Road</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "      <td>123 Dragons Road</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>1008</td>\n",
+       "      <td>Sherlock</td>\n",
+       "      <td>Holmes</td>\n",
+       "      <td>876-678-3469</td>\n",
+       "      <td>98 Clue Drive</td>\n",
+       "      <td>N</td>\n",
+       "      <td>N</td>\n",
+       "      <td>98 Clue Drive</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>1010</td>\n",
+       "      <td>Peter</td>\n",
+       "      <td>Parker</td>\n",
+       "      <td>123-545-5421</td>\n",
+       "      <td>25th Main Street, New York</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "      <td>25th Main Street</td>\n",
+       "      <td>New York</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "   CustomerID First_Name Last_Name  Phone_Number                     Address  \\\n",
+       "0        1001      Frodo   Baggins  123-545-5421       123 Shire Lane, Shire   \n",
+       "1        1003     Walter     White  706-695-0392          298 Drugs Driveway   \n",
+       "2        1005        Jon      Snow  876-678-3469            123 Dragons Road   \n",
+       "3        1008   Sherlock    Holmes  876-678-3469               98 Clue Drive   \n",
+       "4        1010      Peter    Parker  123-545-5421  25th Main Street, New York   \n",
+       "\n",
+       "  Paying Customer Do_Not_Contact      Street_Address     State Zip_code  \n",
+       "0               Y              N      123 Shire Lane     Shire     <NA>  \n",
+       "1               N            NaN  298 Drugs Driveway      <NA>     <NA>  \n",
+       "2               Y              N    123 Dragons Road      <NA>     <NA>  \n",
+       "3               N              N       98 Clue Drive      <NA>     <NA>  \n",
+       "4               Y              N    25th Main Street  New York     <NA>  "
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "FINAL DATA QUALITY REPORT\n",
+      "============================================================\n",
+      "Original records: 21\n",
+      "Final records: 13\n",
+      "Records removed: 8\n",
+      "\n",
+      "Remaining duplicate records:\n",
+      "0\n",
+      "\n",
+      "Remaining missing values:\n"
+     ]
+    },
+    {
+     "data": {
+      "text/plain": [
+       "CustomerID          0\n",
+       "First_Name          0\n",
+       "Last_Name           0\n",
+       "Phone_Number        0\n",
+       "Address             0\n",
+       "Paying Customer     0\n",
+       "Do_Not_Contact      3\n",
+       "Street_Address      0\n",
+       "State               9\n",
+       "Zip_code           13\n",
+       "dtype: int64"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "Phone number format:\n"
+     ]
+    },
+    {
+     "data": {
+      "text/plain": [
+       "0    123-545-5421\n",
+       "1    706-695-0392\n",
+       "2    876-678-3469\n",
+       "3    876-678-3469\n",
+       "4    123-545-5421\n",
+       "5    706-695-0392\n",
+       "6    123-543-2345\n",
+       "7    876-678-3469\n",
+       "8    304-762-2467\n",
+       "9    123-545-5421\n",
+       "Name: Phone_Number, dtype: string"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "Customer contact preferences:\n"
+     ]
+    },
+    {
+     "data": {
+      "text/plain": [
+       "Do_Not_Contact\n",
+       "N      10\n",
+       "NaN     3\n",
+       "Name: count, dtype: int64"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "DATA QUALITY SUMMARY\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>Metric</th>\n",
+       "      <th>Value</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>Original records</td>\n",
+       "      <td>21</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>Final records</td>\n",
+       "      <td>13</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>Total records removed</td>\n",
+       "      <td>8</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>Duplicate records remaining</td>\n",
+       "      <td>0</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>Missing phone numbers remaining</td>\n",
+       "      <td>0</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>5</th>\n",
+       "      <td>Missing customer names</td>\n",
+       "      <td>0</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>6</th>\n",
+       "      <td>Customers marked Do Not Contact</td>\n",
+       "      <td>0</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                            Metric  Value\n",
+       "0                 Original records     21\n",
+       "1                    Final records     13\n",
+       "2            Total records removed      8\n",
+       "3      Duplicate records remaining      0\n",
+       "4  Missing phone numbers remaining      0\n",
+       "5           Missing customer names      0\n",
+       "6  Customers marked Do Not Contact      0"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "PROJECT FILES EXPORTED SUCCESSFULLY\n",
+      "============================================================\n",
+      "Cleaned CSV: C:\\Users\\HP\\Customer_Data_Cleaning_Project\\Customer_Call_List_Cleaned.csv\n",
+      "Cleaned Excel: C:\\Users\\HP\\Customer_Data_Cleaning_Project\\Customer_Call_List_Cleaned.xlsx\n",
+      "Quality report: C:\\Users\\HP\\Customer_Data_Cleaning_Project\\Data_Quality_Report.csv\n",
+      "\n",
+      "CUSTOMER DATA CLEANING PROJECT COMPLETED\n",
+      "============================================================\n",
+      "Original records: 21\n",
+      "Final clean records: 13\n",
+      "Remaining Do Not Contact customers: 0\n",
+      "Remaining invalid phone numbers: 0\n",
+      "\n",
+      "Final cleaned dataset:\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>CustomerID</th>\n",
+       "      <th>First_Name</th>\n",
+       "      <th>Last_Name</th>\n",
+       "      <th>Phone_Number</th>\n",
+       "      <th>Address</th>\n",
+       "      <th>Paying Customer</th>\n",
+       "      <th>Do_Not_Contact</th>\n",
+       "      <th>Street_Address</th>\n",
+       "      <th>State</th>\n",
+       "      <th>Zip_code</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>1001</td>\n",
+       "      <td>Frodo</td>\n",
+       "      <td>Baggins</td>\n",
+       "      <td>123-545-5421</td>\n",
+       "      <td>123 Shire Lane, Shire</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "      <td>123 Shire Lane</td>\n",
+       "      <td>Shire</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>1003</td>\n",
+       "      <td>Walter</td>\n",
+       "      <td>White</td>\n",
+       "      <td>706-695-0392</td>\n",
+       "      <td>298 Drugs Driveway</td>\n",
+       "      <td>N</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>298 Drugs Driveway</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>1005</td>\n",
+       "      <td>Jon</td>\n",
+       "      <td>Snow</td>\n",
+       "      <td>876-678-3469</td>\n",
+       "      <td>123 Dragons Road</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "      <td>123 Dragons Road</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>1008</td>\n",
+       "      <td>Sherlock</td>\n",
+       "      <td>Holmes</td>\n",
+       "      <td>876-678-3469</td>\n",
+       "      <td>98 Clue Drive</td>\n",
+       "      <td>N</td>\n",
+       "      <td>N</td>\n",
+       "      <td>98 Clue Drive</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>1010</td>\n",
+       "      <td>Peter</td>\n",
+       "      <td>Parker</td>\n",
+       "      <td>123-545-5421</td>\n",
+       "      <td>25th Main Street, New York</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "      <td>25th Main Street</td>\n",
+       "      <td>New York</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>5</th>\n",
+       "      <td>1012</td>\n",
+       "      <td>Harry</td>\n",
+       "      <td>Potter</td>\n",
+       "      <td>706-695-0392</td>\n",
+       "      <td>2394 Hogwarts Avenue</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>2394 Hogwarts Avenue</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>6</th>\n",
+       "      <td>1013</td>\n",
+       "      <td>Don</td>\n",
+       "      <td>Draper</td>\n",
+       "      <td>123-543-2345</td>\n",
+       "      <td>2039 Main Street</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "      <td>2039 Main Street</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>7</th>\n",
+       "      <td>1014</td>\n",
+       "      <td>Leslie</td>\n",
+       "      <td>Knope</td>\n",
+       "      <td>876-678-3469</td>\n",
+       "      <td>343 City Parkway</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "      <td>343 City Parkway</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>8</th>\n",
+       "      <td>1015</td>\n",
+       "      <td>Toby</td>\n",
+       "      <td>Flenderson</td>\n",
+       "      <td>304-762-2467</td>\n",
+       "      <td>214 HR Avenue</td>\n",
+       "      <td>N</td>\n",
+       "      <td>N</td>\n",
+       "      <td>214 HR Avenue</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>9</th>\n",
+       "      <td>1016</td>\n",
+       "      <td>Ron</td>\n",
+       "      <td>Weasley</td>\n",
+       "      <td>123-545-5421</td>\n",
+       "      <td>2395 Hogwarts Avenue</td>\n",
+       "      <td>N</td>\n",
+       "      <td>N</td>\n",
+       "      <td>2395 Hogwarts Avenue</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>10</th>\n",
+       "      <td>1017</td>\n",
+       "      <td>Michael</td>\n",
+       "      <td>Scott</td>\n",
+       "      <td>123-643-9775</td>\n",
+       "      <td>121 Paper Avenue, Pennsylvania</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "      <td>121 Paper Avenue</td>\n",
+       "      <td>Pennsylvania</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>11</th>\n",
+       "      <td>1018</td>\n",
+       "      <td>Clark</td>\n",
+       "      <td>Kent</td>\n",
+       "      <td>706-695-0392</td>\n",
+       "      <td>3498 Super Lane</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>NaN</td>\n",
+       "      <td>3498 Super Lane</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>12</th>\n",
+       "      <td>1020</td>\n",
+       "      <td>Anakin</td>\n",
+       "      <td>Skywalker</td>\n",
+       "      <td>876-678-3469</td>\n",
+       "      <td>910 Tatooine Road, Tatooine</td>\n",
+       "      <td>Y</td>\n",
+       "      <td>N</td>\n",
+       "      <td>910 Tatooine Road</td>\n",
+       "      <td>Tatooine</td>\n",
+       "      <td>&lt;NA&gt;</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "    CustomerID First_Name   Last_Name  Phone_Number  \\\n",
+       "0         1001      Frodo     Baggins  123-545-5421   \n",
+       "1         1003     Walter       White  706-695-0392   \n",
+       "2         1005        Jon        Snow  876-678-3469   \n",
+       "3         1008   Sherlock      Holmes  876-678-3469   \n",
+       "4         1010      Peter      Parker  123-545-5421   \n",
+       "5         1012      Harry      Potter  706-695-0392   \n",
+       "6         1013        Don      Draper  123-543-2345   \n",
+       "7         1014     Leslie       Knope  876-678-3469   \n",
+       "8         1015       Toby  Flenderson  304-762-2467   \n",
+       "9         1016        Ron     Weasley  123-545-5421   \n",
+       "10        1017    Michael       Scott  123-643-9775   \n",
+       "11        1018      Clark        Kent  706-695-0392   \n",
+       "12        1020     Anakin   Skywalker  876-678-3469   \n",
+       "\n",
+       "                           Address Paying Customer Do_Not_Contact  \\\n",
+       "0            123 Shire Lane, Shire               Y              N   \n",
+       "1               298 Drugs Driveway               N            NaN   \n",
+       "2                 123 Dragons Road               Y              N   \n",
+       "3                    98 Clue Drive               N              N   \n",
+       "4       25th Main Street, New York               Y              N   \n",
+       "5             2394 Hogwarts Avenue               Y            NaN   \n",
+       "6                 2039 Main Street               Y              N   \n",
+       "7                 343 City Parkway               Y              N   \n",
+       "8                    214 HR Avenue               N              N   \n",
+       "9             2395 Hogwarts Avenue               N              N   \n",
+       "10  121 Paper Avenue, Pennsylvania               Y              N   \n",
+       "11                 3498 Super Lane               Y            NaN   \n",
+       "12     910 Tatooine Road, Tatooine               Y              N   \n",
+       "\n",
+       "          Street_Address         State Zip_code  \n",
+       "0         123 Shire Lane         Shire     <NA>  \n",
+       "1     298 Drugs Driveway          <NA>     <NA>  \n",
+       "2       123 Dragons Road          <NA>     <NA>  \n",
+       "3          98 Clue Drive          <NA>     <NA>  \n",
+       "4       25th Main Street      New York     <NA>  \n",
+       "5   2394 Hogwarts Avenue          <NA>     <NA>  \n",
+       "6       2039 Main Street          <NA>     <NA>  \n",
+       "7       343 City Parkway          <NA>     <NA>  \n",
+       "8          214 HR Avenue          <NA>     <NA>  \n",
+       "9   2395 Hogwarts Avenue          <NA>     <NA>  \n",
+       "10      121 Paper Avenue  Pennsylvania     <NA>  \n",
+       "11       3498 Super Lane          <NA>     <NA>  \n",
+       "12     910 Tatooine Road      Tatooine     <NA>  "
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "All project files saved in:\n",
+      "C:\\Users\\HP\\Customer_Data_Cleaning_Project\n"
+     ]
+    }
+   ],
+   "source": [
+    "# ============================================================\n",
+    "# CUSTOMER CALL LIST - DATA CLEANING PROJECT\n",
+    "# Data Analyst Portfolio Project\n",
+    "# ============================================================\n",
+    "\n",
+    "# PROJECT OBJECTIVES\n",
+    "# 1. Load customer data from Excel.\n",
+    "# 2. Inspect the dataset and identify data-quality issues.\n",
+    "# 3. Remove duplicate customer records.\n",
+    "# 4. Clean customer names.\n",
+    "# 5. Standardize phone numbers.\n",
+    "# 6. Standardize customer status columns.\n",
+    "# 7. Split addresses into separate columns.\n",
+    "# 8. Handle missing and inconsistent values.\n",
+    "# 9. Remove customers who requested not to be contacted.\n",
+    "# 10. Remove records without phone numbers.\n",
+    "# 11. Export the cleaned dataset and quality report.\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 1. IMPORT LIBRARIES\n",
+    "# ============================================================\n",
+    "\n",
+    "import pandas as pd\n",
+    "import numpy as np\n",
+    "\n",
+    "from pathlib import Path\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 2. PROJECT SETTINGS\n",
+    "# ============================================================\n",
+    "\n",
+    "INPUT_FILE = (\n",
+    "    Path.home()\n",
+    "    / \"Downloads\"\n",
+    "    / \"Customer Call List (1).xlsx\"\n",
+    ")\n",
+    "\n",
+    "OUTPUT_FOLDER = (\n",
+    "    Path.cwd()\n",
+    "    / \"Customer_Data_Cleaning_Project\"\n",
+    ")\n",
+    "\n",
+    "OUTPUT_FOLDER.mkdir(\n",
+    "    parents=True,\n",
+    "    exist_ok=True\n",
+    ")\n",
+    "\n",
+    "CLEANED_CSV = (\n",
+    "    OUTPUT_FOLDER\n",
+    "    / \"Customer_Call_List_Cleaned.csv\"\n",
+    ")\n",
+    "\n",
+    "CLEANED_EXCEL = (\n",
+    "    OUTPUT_FOLDER\n",
+    "    / \"Customer_Call_List_Cleaned.xlsx\"\n",
+    ")\n",
+    "\n",
+    "QUALITY_REPORT = (\n",
+    "    OUTPUT_FOLDER\n",
+    "    / \"Data_Quality_Report.csv\"\n",
+    ")\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 3. LOAD THE DATASET\n",
+    "# ============================================================\n",
+    "\n",
+    "df = pd.read_excel(INPUT_FILE)\n",
+    "\n",
+    "print(\"CUSTOMER DATASET LOADED SUCCESSFULLY\")\n",
+    "print(\"=\" * 60)\n",
+    "\n",
+    "print(\"Original number of rows:\", len(df))\n",
+    "\n",
+    "print(\"Original number of columns:\", len(df.columns))\n",
+    "\n",
+    "print(\"\\nFIRST FIVE RECORDS\")\n",
+    "\n",
+    "display(df.head())\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 4. INITIAL DATA INSPECTION\n",
+    "# ============================================================\n",
+    "\n",
+    "print(\"\\nDATASET INFORMATION\")\n",
+    "print(\"=\" * 60)\n",
+    "\n",
+    "df.info()\n",
+    "\n",
+    "print(\"\\nSTATISTICAL SUMMARY\")\n",
+    "\n",
+    "display(df.describe(include=\"all\"))\n",
+    "\n",
+    "print(\"\\nMISSING VALUES\")\n",
+    "\n",
+    "display(df.isnull().sum())\n",
+    "\n",
+    "print(\"\\nDUPLICATE RECORDS\")\n",
+    "\n",
+    "print(df.duplicated().sum())\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 5. CREATE A COPY OF THE ORIGINAL DATA\n",
+    "# ============================================================\n",
+    "\n",
+    "# Keep the original dataset unchanged.\n",
+    "# All cleaning operations will be performed on this copy.\n",
+    "\n",
+    "df = df.copy()\n",
+    "\n",
+    "original_rows = len(df)\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 6. STANDARDIZE COLUMN NAMES\n",
+    "# ============================================================\n",
+    "\n",
+    "df.columns = (\n",
+    "    df.columns\n",
+    "    .str.strip()\n",
+    ")\n",
+    "\n",
+    "print(\"\\nCOLUMN NAMES STANDARDIZED\")\n",
+    "\n",
+    "print(df.columns.tolist())\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 7. REMOVE DUPLICATE RECORDS\n",
+    "# ============================================================\n",
+    "\n",
+    "duplicates_before = df.duplicated().sum()\n",
+    "\n",
+    "df = df.drop_duplicates().copy()\n",
+    "\n",
+    "duplicates_removed = duplicates_before\n",
+    "\n",
+    "print(\"\\nDUPLICATE RECORDS REMOVED\")\n",
+    "print(\"-\" * 60)\n",
+    "\n",
+    "print(\"Duplicates removed:\", duplicates_removed)\n",
+    "\n",
+    "print(\"Remaining records:\", len(df))\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 8. REMOVE UNNECESSARY COLUMNS\n",
+    "# ============================================================\n",
+    "\n",
+    "if \"Not_Useful_Column\" in df.columns:\n",
+    "\n",
+    "    df = df.drop(\n",
+    "        columns=[\"Not_Useful_Column\"]\n",
+    "    )\n",
+    "\n",
+    "print(\"\\nUNNECESSARY COLUMNS REMOVED\")\n",
+    "\n",
+    "print(df.columns.tolist())\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 9. CLEAN CUSTOMER NAMES\n",
+    "# ============================================================\n",
+    "\n",
+    "# Remove unwanted characters from surnames.\n",
+    "# Examples:\n",
+    "# /White       -> White\n",
+    "# ...Potter    -> Potter\n",
+    "# Flenderson_  -> Flenderson\n",
+    "\n",
+    "df[\"First_Name\"] = (\n",
+    "    df[\"First_Name\"]\n",
+    "    .astype(\"string\")\n",
+    "    .str.strip()\n",
+    ")\n",
+    "\n",
+    "df[\"Last_Name\"] = (\n",
+    "    df[\"Last_Name\"]\n",
+    "    .astype(\"string\")\n",
+    "    .str.strip()\n",
+    "    .str.strip(\"./_ \")\n",
+    ")\n",
+    "\n",
+    "print(\"\\nCUSTOMER NAMES CLEANED\")\n",
+    "\n",
+    "display(\n",
+    "    df[[\"First_Name\", \"Last_Name\"]].head(10)\n",
+    ")\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 10. CLEAN PHONE NUMBERS\n",
+    "# ============================================================\n",
+    "\n",
+    "# Convert phone numbers to string values.\n",
+    "# Remove all characters except digits.\n",
+    "\n",
+    "df[\"Phone_Number\"] = (\n",
+    "    df[\"Phone_Number\"]\n",
+    "    .astype(\"string\")\n",
+    "    .str.replace(\n",
+    "        r\"\\D\",\n",
+    "        \"\",\n",
+    "        regex=True\n",
+    "    )\n",
+    ")\n",
+    "\n",
+    "# Standardize 10-digit numbers into this format:\n",
+    "# 123-456-7890\n",
+    "\n",
+    "valid_phone = df[\"Phone_Number\"].str.fullmatch(\n",
+    "    r\"\\d{10}\",\n",
+    "    na=False\n",
+    ")\n",
+    "\n",
+    "df.loc[valid_phone, \"Phone_Number\"] = (\n",
+    "    df.loc[valid_phone, \"Phone_Number\"]\n",
+    "    .str.replace(\n",
+    "        r\"(\\d{3})(\\d{3})(\\d{4})\",\n",
+    "        r\"\\1-\\2-\\3\",\n",
+    "        regex=True\n",
+    "    )\n",
+    ")\n",
+    "\n",
+    "print(\"\\nPHONE NUMBERS STANDARDIZED\")\n",
+    "\n",
+    "display(\n",
+    "    df[[\"CustomerID\", \"Phone_Number\"]].head(10)\n",
+    ")\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 11. STANDARDIZE CUSTOMER STATUS COLUMNS\n",
+    "# ============================================================\n",
+    "\n",
+    "# Convert Yes, Y, No and N into consistent values.\n",
+    "\n",
+    "status_mapping = {\n",
+    "    \"YES\": \"Y\",\n",
+    "    \"Y\": \"Y\",\n",
+    "    \"NO\": \"N\",\n",
+    "    \"N\": \"N\"\n",
+    "}\n",
+    "\n",
+    "status_columns = [\n",
+    "    \"Paying Customer\",\n",
+    "    \"Do_Not_Contact\"\n",
+    "]\n",
+    "\n",
+    "for column in status_columns:\n",
+    "\n",
+    "    df[column] = (\n",
+    "        df[column]\n",
+    "        .astype(\"string\")\n",
+    "        .str.strip()\n",
+    "        .str.upper()\n",
+    "        .map(status_mapping)\n",
+    "    )\n",
+    "\n",
+    "print(\"\\nCUSTOMER STATUS COLUMNS STANDARDIZED\")\n",
+    "\n",
+    "display(\n",
+    "    df[status_columns].head(10)\n",
+    ")\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 12. CLEAN MISSING VALUES\n",
+    "# ============================================================\n",
+    "\n",
+    "# Convert common missing-value labels into actual missing values.\n",
+    "\n",
+    "df = df.replace(\n",
+    "    r\"(?i)^\\s*(n/a|na|none|null)\\s*$\",\n",
+    "    np.nan,\n",
+    "    regex=True\n",
+    ")\n",
+    "\n",
+    "# Remove unnecessary spaces from address\n",
+    "df[\"Address\"] = (\n",
+    "    df[\"Address\"]\n",
+    "    .astype(\"string\")\n",
+    "    .str.strip()\n",
+    ")\n",
+    "\n",
+    "print(\"\\nMISSING VALUES AFTER STANDARDIZATION\")\n",
+    "\n",
+    "display(df.isnull().sum())\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 13. SPLIT ADDRESS INTO SEPARATE COLUMNS\n",
+    "# ============================================================\n",
+    "\n",
+    "# Separate the address into:\n",
+    "# Street_Address\n",
+    "# State\n",
+    "# Zip_code\n",
+    "\n",
+    "address_parts = df[\"Address\"].str.split(\n",
+    "    \",\",\n",
+    "    n=2,\n",
+    "    expand=True\n",
+    ")\n",
+    "\n",
+    "# Ensure three columns exist even when an address\n",
+    "# contains fewer than two commas.\n",
+    "\n",
+    "for position in range(3):\n",
+    "\n",
+    "    if position not in address_parts.columns:\n",
+    "\n",
+    "        address_parts[position] = pd.NA\n",
+    "\n",
+    "df[\"Street_Address\"] = (\n",
+    "    address_parts[0].str.strip()\n",
+    ")\n",
+    "\n",
+    "df[\"State\"] = (\n",
+    "    address_parts[1].str.strip()\n",
+    ")\n",
+    "\n",
+    "df[\"Zip_code\"] = (\n",
+    "    address_parts[2].str.strip()\n",
+    ")\n",
+    "\n",
+    "# Standardize blank address components\n",
+    "address_columns = [\n",
+    "    \"Street_Address\",\n",
+    "    \"State\",\n",
+    "    \"Zip_code\"\n",
+    "]\n",
+    "\n",
+    "df[address_columns] = (\n",
+    "    df[address_columns]\n",
+    "    .replace(\"\", np.nan)\n",
+    ")\n",
+    "\n",
+    "print(\"\\nADDRESSES SPLIT SUCCESSFULLY\")\n",
+    "\n",
+    "display(\n",
+    "    df[\n",
+    "        [\n",
+    "            \"Address\",\n",
+    "            \"Street_Address\",\n",
+    "            \"State\",\n",
+    "            \"Zip_code\"\n",
+    "        ]\n",
+    "    ].head(10)\n",
+    ")\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 14. REMOVE CUSTOMERS WHO REQUESTED NO CONTACT\n",
+    "# ============================================================\n",
+    "\n",
+    "# Customers marked Y in Do_Not_Contact\n",
+    "# must not be included in the contact list.\n",
+    "\n",
+    "opt_out_count = (\n",
+    "    df[\"Do_Not_Contact\"] == \"Y\"\n",
+    ").sum()\n",
+    "\n",
+    "df = df[\n",
+    "    df[\"Do_Not_Contact\"] != \"Y\"\n",
+    "].copy()\n",
+    "\n",
+    "print(\"\\nDO-NOT-CONTACT RECORDS REMOVED\")\n",
+    "\n",
+    "print(\"Records removed:\", opt_out_count)\n",
+    "\n",
+    "print(\"Remaining records:\", len(df))\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 15. REMOVE RECORDS WITHOUT PHONE NUMBERS\n",
+    "# ============================================================\n",
+    "\n",
+    "# Only retain customers with a valid 10-digit phone number.\n",
+    "\n",
+    "phone_digits = (\n",
+    "    df[\"Phone_Number\"]\n",
+    "    .astype(\"string\")\n",
+    "    .str.replace(\n",
+    "        r\"\\D\",\n",
+    "        \"\",\n",
+    "        regex=True\n",
+    "    )\n",
+    ")\n",
+    "\n",
+    "valid_phone = phone_digits.str.fullmatch(\n",
+    "    r\"\\d{10}\",\n",
+    "    na=False\n",
+    ")\n",
+    "\n",
+    "missing_phone_count = (~valid_phone).sum()\n",
+    "\n",
+    "df = df[valid_phone].copy()\n",
+    "\n",
+    "print(\"\\nINVALID OR MISSING PHONE NUMBERS REMOVED\")\n",
+    "\n",
+    "print(\"Records removed:\", missing_phone_count)\n",
+    "\n",
+    "print(\"Remaining records:\", len(df))\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 16. RESET DATASET INDEX\n",
+    "# ============================================================\n",
+    "\n",
+    "df = df.reset_index(drop=True)\n",
+    "\n",
+    "print(\"\\nDATASET INDEX RESET\")\n",
+    "\n",
+    "display(df.head())\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 17. FINAL DATA QUALITY CHECK\n",
+    "# ============================================================\n",
+    "\n",
+    "print(\"\\nFINAL DATA QUALITY REPORT\")\n",
+    "print(\"=\" * 60)\n",
+    "\n",
+    "print(\"Original records:\", original_rows)\n",
+    "\n",
+    "print(\"Final records:\", len(df))\n",
+    "\n",
+    "print(\"Records removed:\", original_rows - len(df))\n",
+    "\n",
+    "print(\"\\nRemaining duplicate records:\")\n",
+    "\n",
+    "print(df.duplicated().sum())\n",
+    "\n",
+    "print(\"\\nRemaining missing values:\")\n",
+    "\n",
+    "display(df.isnull().sum())\n",
+    "\n",
+    "print(\"\\nPhone number format:\")\n",
+    "\n",
+    "display(df[\"Phone_Number\"].head(10))\n",
+    "\n",
+    "print(\"\\nCustomer contact preferences:\")\n",
+    "\n",
+    "display(\n",
+    "    df[\"Do_Not_Contact\"].value_counts(\n",
+    "        dropna=False\n",
+    "    )\n",
+    ")\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 18. CREATE DATA QUALITY REPORT\n",
+    "# ============================================================\n",
+    "\n",
+    "quality_report = pd.DataFrame({\n",
+    "    \"Metric\": [\n",
+    "        \"Original records\",\n",
+    "        \"Final records\",\n",
+    "        \"Total records removed\",\n",
+    "        \"Duplicate records remaining\",\n",
+    "        \"Missing phone numbers remaining\",\n",
+    "        \"Missing customer names\",\n",
+    "        \"Customers marked Do Not Contact\"\n",
+    "    ],\n",
+    "\n",
+    "    \"Value\": [\n",
+    "        original_rows,\n",
+    "        len(df),\n",
+    "        original_rows - len(df),\n",
+    "        df.duplicated().sum(),\n",
+    "        df[\"Phone_Number\"].isna().sum(),\n",
+    "        df[\"First_Name\"].isna().sum()\n",
+    "        + df[\"Last_Name\"].isna().sum(),\n",
+    "        (df[\"Do_Not_Contact\"] == \"Y\").sum()\n",
+    "    ]\n",
+    "})\n",
+    "\n",
+    "print(\"\\nDATA QUALITY SUMMARY\")\n",
+    "\n",
+    "display(quality_report)\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 19. EXPORT CLEANED DATASET\n",
+    "# ============================================================\n",
+    "\n",
+    "# Save as CSV\n",
+    "df.to_csv(\n",
+    "    CLEANED_CSV,\n",
+    "    index=False\n",
+    ")\n",
+    "\n",
+    "# Save as Excel\n",
+    "df.to_excel(\n",
+    "    CLEANED_EXCEL,\n",
+    "    index=False\n",
+    ")\n",
+    "\n",
+    "# Save quality report\n",
+    "quality_report.to_csv(\n",
+    "    QUALITY_REPORT,\n",
+    "    index=False\n",
+    ")\n",
+    "\n",
+    "print(\"\\nPROJECT FILES EXPORTED SUCCESSFULLY\")\n",
+    "print(\"=\" * 60)\n",
+    "\n",
+    "print(\"Cleaned CSV:\", CLEANED_CSV)\n",
+    "\n",
+    "print(\"Cleaned Excel:\", CLEANED_EXCEL)\n",
+    "\n",
+    "print(\"Quality report:\", QUALITY_REPORT)\n",
+    "\n",
+    "\n",
+    "# ============================================================\n",
+    "# 20. FINAL PROJECT SUMMARY\n",
+    "# ============================================================\n",
+    "\n",
+    "print(\"\\nCUSTOMER DATA CLEANING PROJECT COMPLETED\")\n",
+    "print(\"=\" * 60)\n",
+    "\n",
+    "print(\"Original records:\", original_rows)\n",
+    "\n",
+    "print(\"Final clean records:\", len(df))\n",
+    "\n",
+    "print(\n",
+    "    \"Remaining Do Not Contact customers:\",\n",
+    "    (df[\"Do_Not_Contact\"] == \"Y\").sum()\n",
+    ")\n",
+    "\n",
+    "print(\n",
+    "    \"Remaining invalid phone numbers:\",\n",
+    "    (~df[\"Phone_Number\"].str.fullmatch(\n",
+    "        r\"\\d{3}-\\d{3}-\\d{4}\",\n",
+    "        na=False\n",
+    "    )).sum()\n",
+    ")\n",
+    "\n",
+    "print(\"\\nFinal cleaned dataset:\")\n",
+    "\n",
+    "display(df)\n",
+    "\n",
+    "print(\"\\nAll project files saved in:\")\n",
+    "\n",
+    "print(OUTPUT_FOLDER)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "230a956b-88f9-437e-a1ef-b0f5cefb9e75",
+   "metadata": {},
+   "outputs": [],
+   "source": []
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3 (ipykernel)",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.14.6"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
 }
-
-status_columns = [
-    "Paying Customer",
-    "Do_Not_Contact"
-]
-
-for column in status_columns:
-
-    df[column] = (
-        df[column]
-        .astype("string")
-        .str.strip()
-        .str.upper()
-        .map(status_mapping)
-    )
-
-print("\nCUSTOMER STATUS COLUMNS STANDARDIZED")
-
-display(
-    df[status_columns].head(10)
-)
-
-
-# ============================================================
-# 12. CLEAN MISSING VALUES
-# ============================================================
-
-# Convert common missing-value labels into actual missing values.
-
-df = df.replace(
-    r"(?i)^\s*(n/a|na|none|null)\s*$",
-    np.nan,
-    regex=True
-)
-
-# Remove unnecessary spaces from address
-df["Address"] = (
-    df["Address"]
-    .astype("string")
-    .str.strip()
-)
-
-print("\nMISSING VALUES AFTER STANDARDIZATION")
-
-display(df.isnull().sum())
-
-
-# ============================================================
-# 13. SPLIT ADDRESS INTO SEPARATE COLUMNS
-# ============================================================
-
-# Separate the address into:
-# Street_Address
-# State
-# Zip_code
-
-address_parts = df["Address"].str.split(
-    ",",
-    n=2,
-    expand=True
-)
-
-# Ensure three columns exist even when an address
-# contains fewer than two commas.
-
-for position in range(3):
-
-    if position not in address_parts.columns:
-
-        address_parts[position] = pd.NA
-
-df["Street_Address"] = (
-    address_parts[0].str.strip()
-)
-
-df["State"] = (
-    address_parts[1].str.strip()
-)
-
-df["Zip_code"] = (
-    address_parts[2].str.strip()
-)
-
-# Standardize blank address components
-address_columns = [
-    "Street_Address",
-    "State",
-    "Zip_code"
-]
-
-df[address_columns] = (
-    df[address_columns]
-    .replace("", np.nan)
-)
-
-print("\nADDRESSES SPLIT SUCCESSFULLY")
-
-display(
-    df[
-        [
-            "Address",
-            "Street_Address",
-            "State",
-            "Zip_code"
-        ]
-    ].head(10)
-)
-
-
-# ============================================================
-# 14. REMOVE CUSTOMERS WHO REQUESTED NO CONTACT
-# ============================================================
-
-# Customers marked Y in Do_Not_Contact
-# must not be included in the contact list.
-
-opt_out_count = (
-    df["Do_Not_Contact"] == "Y"
-).sum()
-
-df = df[
-    df["Do_Not_Contact"] != "Y"
-].copy()
-
-print("\nDO-NOT-CONTACT RECORDS REMOVED")
-
-print("Records removed:", opt_out_count)
-
-print("Remaining records:", len(df))
-
-
-# ============================================================
-# 15. REMOVE RECORDS WITHOUT PHONE NUMBERS
-# ============================================================
-
-# Only retain customers with a valid 10-digit phone number.
-
-phone_digits = (
-    df["Phone_Number"]
-    .astype("string")
-    .str.replace(
-        r"\D",
-        "",
-        regex=True
-    )
-)
-
-valid_phone = phone_digits.str.fullmatch(
-    r"\d{10}",
-    na=False
-)
-
-missing_phone_count = (~valid_phone).sum()
-
-df = df[valid_phone].copy()
-
-print("\nINVALID OR MISSING PHONE NUMBERS REMOVED")
-
-print("Records removed:", missing_phone_count)
-
-print("Remaining records:", len(df))
-
-
-# ============================================================
-# 16. RESET DATASET INDEX
-# ============================================================
-
-df = df.reset_index(drop=True)
-
-print("\nDATASET INDEX RESET")
-
-display(df.head())
-
-
-# ============================================================
-# 17. FINAL DATA QUALITY CHECK
-# ============================================================
-
-print("\nFINAL DATA QUALITY REPORT")
-print("=" * 60)
-
-print("Original records:", original_rows)
-
-print("Final records:", len(df))
-
-print("Records removed:", original_rows - len(df))
-
-print("\nRemaining duplicate records:")
-
-print(df.duplicated().sum())
-
-print("\nRemaining missing values:")
-
-display(df.isnull().sum())
-
-print("\nPhone number format:")
-
-display(df["Phone_Number"].head(10))
-
-print("\nCustomer contact preferences:")
-
-display(
-    df["Do_Not_Contact"].value_counts(
-        dropna=False
-    )
-)
-
-
-# ============================================================
-# 18. CREATE DATA QUALITY REPORT
-# ============================================================
-
-quality_report = pd.DataFrame({
-    "Metric": [
-        "Original records",
-        "Final records",
-        "Total records removed",
-        "Duplicate records remaining",
-        "Missing phone numbers remaining",
-        "Missing customer names",
-        "Customers marked Do Not Contact"
-    ],
-
-    "Value": [
-        original_rows,
-        len(df),
-        original_rows - len(df),
-        df.duplicated().sum(),
-        df["Phone_Number"].isna().sum(),
-        df["First_Name"].isna().sum()
-        + df["Last_Name"].isna().sum(),
-        (df["Do_Not_Contact"] == "Y").sum()
-    ]
-})
-
-print("\nDATA QUALITY SUMMARY")
-
-display(quality_report)
-
-
-# ============================================================
-# 19. EXPORT CLEANED DATASET
-# ============================================================
-
-# Save as CSV
-df.to_csv(
-    CLEANED_CSV,
-    index=False
-)
-
-# Save as Excel
-df.to_excel(
-    CLEANED_EXCEL,
-    index=False
-)
-
-# Save quality report
-quality_report.to_csv(
-    QUALITY_REPORT,
-    index=False
-)
-
-print("\nPROJECT FILES EXPORTED SUCCESSFULLY")
-print("=" * 60)
-
-print("Cleaned CSV:", CLEANED_CSV)
-
-print("Cleaned Excel:", CLEANED_EXCEL)
-
-print("Quality report:", QUALITY_REPORT)
-
-
-# ============================================================
-# 20. FINAL PROJECT SUMMARY
-# ============================================================
-
-print("\nCUSTOMER DATA CLEANING PROJECT COMPLETED")
-print("=" * 60)
-
-print("Original records:", original_rows)
-
-print("Final clean records:", len(df))
-
-print(
-    "Remaining Do Not Contact customers:",
-    (df["Do_Not_Contact"] == "Y").sum()
-)
-
-print(
-    "Remaining invalid phone numbers:",
-    (~df["Phone_Number"].str.fullmatch(
-        r"\d{3}-\d{3}-\d{4}",
-        na=False
-    )).sum()
-)
-
-print("\nFinal cleaned dataset:")
-
-display(df)
-
-print("\nAll project files saved in:")
-
-print(OUTPUT_FOLDER)
